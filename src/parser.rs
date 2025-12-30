@@ -58,7 +58,19 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
     // 先頭の要素（コマンド名候補）を取得
     let first_arg: &str = &args[0];
 
-    match first_arg {
+    // スタックopを走査
+    let prefix_operator: Option<char> = match first_arg.chars().next() {
+        Some('+','-') => first_arg.chars().next(),
+        _ => None.
+    };
+
+    let rest = if let Some(op) = prefix_operator {
+        first_arg.strip_prefix(op).unwrap().trim()
+    } else {
+        first_arg.trim()
+    };
+
+    match rest {
         // --- 内部コマンド (Built-in) ---
         "cd" => {
             let target = if args.len() > 1 {
@@ -112,6 +124,7 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
         }
     }
 }
+
 
 #[cfg(test)]
 mod tests {

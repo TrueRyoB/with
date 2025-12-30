@@ -102,6 +102,7 @@ fn run_repl(target_ctx: Option<&TargetContext>, base_path: &Path) -> Result<()> 
                     rl.add_history_entry(line)?;
                 }
 
+                //受け取った入力を分岐処理
                 let action = parse_cmd(line, target_ctx);
 
                 match action {
@@ -160,7 +161,8 @@ fn main() {
     // コマンドライン引数を取得
     let args: Vec<String> = env::args().collect::<Vec<String>>();
 
-    let target_ctx: Option<TargetContext> = if args.len() >= 2 {
+    //プログラム開始時の引数取得
+    let target_ctx: Option<TargetContext> = if args.len() > 1 {
         let joined_args = args[1..].join(" ");
 
         let split_args = shell_words::split(&joined_args).unwrap_or_default();
