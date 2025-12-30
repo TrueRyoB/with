@@ -70,59 +70,59 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
         first_arg.trim()
     };
 
-    match rest {
-        // --- 内部コマンド (Built-in) ---
-        "cd" => {
-            let target = if args.len() > 1 {
-                Some(args[1].to_string())
-            } else {
-                None
-            };
-            CommandAction::ChangeDirectory(target)
+    // --- ビルトイン と エスケープ処理 ---
+    if let Some(action) = parse_builtin(rest, &mut args) return action;
+    if let Some(action) = parse_escape(rest, &mut args) return action; 
+
+    // --- 通常実行 ---
+    if let Some(ctx) = context {
+        let mut final_args = ctx.args.clone();
+        final_args.append(&mut args);
+
+        CommandAction::Execute {
+            program: ctx.program.clone(),
+            args: final_args,
         }
-        "clear" | "cls" => {
+    } else {
+        let program = args.remove(0);
+        CommandAction::Execute { program, args }
+    }
+}
+
+fn parse_builtin(rest: &str, args: &mut Vec<string>) -> Option<CommandAction> {
+    match rest {
+        "cd" => {
+            let target = args.get(1).cloned();
+            Some(CommandAction::ChangeDirectory(target))
+        }
+        "clear"|"cls" => {
             args.remove(0);
-            CommandAction::Clear(args)
+            Some(CommandAction::Clear(args.clone()))
         }
         "pwd" => {
             args.remove(0);
-            CommandAction::Pwd(args)
+            Some(CommandAction::Pwd(args.clone()))
         }
-        "history" => CommandAction::History,
-        "help" => CommandAction::Help,
-
-        // --- 脱出コマンド (!cmd) ---
-        s if s.starts_with('!') => {
-            let program;
-            if s.len() > 1 {
-                program = s[1..].to_string();
-                args.remove(0);
-            } else {
-                args.remove(0);
-                if args.is_empty() {
-                    return CommandAction::DoNothing;
-                }
-                program = args.remove(0);
-            }
-            CommandAction::Execute { program, args }
-        }
-
-        // --- 通常実行 ---
-        _ => {
-            if let Some(ctx) = context {
-                let mut final_args = ctx.args.clone();
-                final_args.append(&mut args);
-
-                CommandAction::Execute {
-                    program: ctx.program.clone(),
-                    args: final_args,
-                }
-            } else {
-                let program = args.remove(0);
-                CommandAction::Execute { program, args }
-            }
-        }
+        "history" => Some(CommandAction::History),
+        "help" => Some(CommandAction::Help),
+        _ => None,
     }
+}
+
+fn parse_escape(
+    rest: &str,
+    args: &mut Vec<String>,
+) -> Option<CommandAction> {
+    if !rest.starts_with('!') return None;
+    
+    let program = if rest.len() > 1 {
+        args.remove(0);
+        rest[1..].to_string()
+    } else {
+        args.remove(0);
+        args.pop()?
+    };
+    Some(CommandAction::Execute {program, args:args.clone()})
 }
 
 
