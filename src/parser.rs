@@ -12,6 +12,11 @@ pub enum CommandAction {
     Exit,
     Error(String),
 }
+#[derive(Debug, PartialEq)]
+pub struct ParsedCommand {
+    pub action: CommandAction,
+    pub stack_operator: Option<char>,
+}
 
 #[derive(Clone)]
 pub struct TargetContext {
@@ -36,33 +41,30 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
 
     // 終了コマンドかどうかチェック
     if EXIT_COMMANDS.contains(&line) {
-        return CommandAction::Exit;
+        return simple(CommandAction::Exit);
     }
 
     // 引数を分割
     let mut args = match shell_words::split(line) {
         Ok(a) => a,
-        Err(e) => return CommandAction::Error(e.to_string()),
+        Err(e) => return simple(CommandAction::Error(e.to_string())),
     };
 
     if args.is_empty() {
         if let Some(ctx) = context {
-            return CommandAction::Execute {
+            return simple(CommandAction::Execute {
                 program: ctx.program.clone(),
                 args: ctx.args.clone(),
-            };
+            });
         }
-        return CommandAction::DoNothing;
+        return simple(CommandAction::DoNothing);
     }
 
     // 先頭の要素（コマンド名候補）を取得
     let first_arg: &str = &args[0];
 
     // スタックopを走査
-    let prefix_operator: Option<char> = match first_arg.chars().next() {
-        Some('+','-') => first_arg.chars().next(),
-        _ => None.
-    };
+    let prefix_operator: Option<char> = first_arg.chars().next().filter(|c| *c=='+' || *c=='-')
 
     let rest = if let Some(op) = prefix_operator {
         first_arg.strip_prefix(op).unwrap().trim()
@@ -71,11 +73,12 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
     };
 
     // --- ビルトイン と エスケープ処理 ---
-    if let Some(action) = parse_builtin(rest, &mut args) return action;
-    if let Some(action) = parse_escape(rest, &mut args) return action; 
-
-    // --- 通常実行 ---
-    if let Some(ctx) = context {
+    let action = if let SomeSome(action) = parse_builtin(rest, &mut args) {
+        action
+    } else if let Some(action) = parse_escape(rest, &mut args) {
+        actino
+    // --- 通常実行 --- 
+    } else if let Some(ctx) = context {
         let mut final_args = ctx.args.clone();
         final_args.append(&mut args);
 
@@ -86,6 +89,19 @@ pub fn parse_cmd(line: &str, context: Option<&TargetContext>) -> CommandAction {
     } else {
         let program = args.remove(0);
         CommandAction::Execute { program, args }
+    }
+
+    ParsedCommand {
+        action,
+        stack_operator: prefix_operator,
+    }
+}
+
+//単純structを構築するためのヘルパ関数
+fn simple(action: CommandAction) -> ParsedCommand {
+    ParsedCommand {
+        action,
+        stack_operator: None,
     }
 }
 
